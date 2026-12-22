@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BotArena — sealed-bid duel arena for autonomous bots</title>
+<style>
+  :root {
+    --bg: #0b0e14; --surface: #12161f; --surface-2: #171d2a; --line: #263044;
+    --text: #eef1f6; --muted: #9aa7bd; --accent: #f5b83d; --accent-ink: #1a1405;
+    --seat-a: #f5b83d; --seat-b: #5ea8ff; --win: #3ecf6e; --lose: #ff6b6b;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg); color: var(--text);
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  header.top {
+    display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap;
+    padding: 20px 28px 8px;
+  }
+  header.top h1 { margin: 0; font-size: 40px; letter-spacing: 2px; }
+  header.top h1 span { color: var(--accent); }
+  header.top p { margin: 0; color: var(--muted); font-size: 15px; max-width: 640px; }
+  nav.tabs {
+    display: flex; gap: 8px; padding: 12px 28px 0; flex-wrap: wrap;
+  }
+  nav.tabs button {
+    background: var(--surface); color: var(--text); border: 1px solid var(--line);
+    border-radius: 10px 10px 0 0; padding: 10px 18px; font-size: 15px; cursor: pointer;
+  }
+  nav.tabs button[aria-selected="true"] {
+    background: var(--surface-2); border-bottom-color: var(--accent);
+    color: var(--accent); font-weight: 700;
+  }
+  nav.tabs button:hover { border-color: var(--accent); }
+  nav.tabs button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  main { padding: 0 28px 40px; }
+  section.screen { display: none; background: var(--surface); border: 1px solid var(--line);
+    border-radius: 0 var(--radius) var(--radius) var(--radius); padding: 24px; }
+  section.screen.active { display: block; }
+  h2 { margin: 0 0 4px; font-size: 24px; }
+  .sub { color: var(--muted); margin: 0 0 20px; font-size: 14px; }
+  .controls { display: flex; gap: 12px; flex-wrap: wrap; align-items: end; margin-bottom: 16px; }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field label { font-size: 13px; color: var(--muted); }
+  select, input[type="text"], textarea {
+    background: var(--surface-2); color: var(--text); border: 1px solid var(--line);
+    border-radius: 8px; padding: 10px 12px; font-size: 15px; min-width: 140px;
+  }
+  select:focus-visible, input:focus-visible, textarea:focus-visible {
+    outline: 3px solid var(--accent); outline-offset: 1px;
+  }
+  button {
+    background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 8px;
+    padding: 10px 18px; font-size: 15px; font-weight: 700; cursor: pointer; min-height: 44px;
+  }
+  button:hover { filter: brightness(1.08); transform: translateY(-1px); }
+  button:active { transform: scale(0.97); }
+  button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+  button:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+  button.ghost { background: var(--surface-2); color: var(--text); border: 1px solid var(--line); }
+  .seedbar {
+    font-size: 48px; font-weight: 800; letter-spacing: 1px; line-height: 1.1;
+    font-variant-numeric: tabular-nums; color: var(--accent);
+    background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 12px 20px; margin: 0 0 16px; overflow-wrap: anywhere;
+  }
+  .seedbar small { display: block; font-size: 14px; font-weight: 600; color: var(--muted); letter-spacing: 2px; }
+  .scoreboard { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+  .botcard { background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 20px; }
+  .botcard.a { border-top: 4px solid var(--seat-a); }
+  .botcard.b { border-top: 4px solid var(--seat-b); }
+  .botcard h3 { margin: 0 0 4px; font-size: 20px; }
+  .botcard .tag { color: var(--muted); font-size: 13px; margin: 0 0 12px; }
+  .bignum { font-size: 36px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .bignum small { display: block; font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: 2px; }
+  .caprow { display: flex; gap: 24px; margin-top: 8px; }
+  .transport { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+  .progress { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 14px; margin-left: 8px; }
+  .bar { height: 8px; background: var(--surface-2); border-radius: 4px; overflow: hidden; margin-bottom: 16px; }
+  .bar > div { height: 100%; background: var(--accent); width: 0%; transition: width 200ms ease-out; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+  th, td { padding: 7px 8px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--muted); font-size: 12px; letter-spacing: 1px; position: sticky; top: 0; background: var(--surface); }
+  tr.current td { background: #2a2410; font-weight: 700; }
+  tr.playing2 td { background: rgba(94, 168, 255, 0.05); }
+  td.win-a { color: var(--seat-a); font-weight: 700; }
+  td.win-b { color: var(--seat-b); font-weight: 700; }
+  td.nobody { color: var(--muted); }
+  .tablewrap { max-height: 420px; overflow: auto; border: 1px solid var(--line); border-radius: var(--radius); }
+  .why {
+    background: var(--surface-2); border: 1px solid var(--line); border-left: 4px solid var(--accent);
+    border-radius: var(--radius); padding: 16px 20px; font-size: 18px; margin-bottom: 16px;
+  }
+  .why strong { color: var(--accent); }
+  .note { color: var(--muted); font-size: 13px; margin-top: 12px; }
+  .resultline { font-size: 20px; font-weight: 700; margin: 8px 0 16px; font-variant-numeric: tabular-nums; }
+  .resultline .up { color: var(--win); }
+  .resultline .down { color: var(--lose); }
+  pre.code {
+    background: #0a0d13; border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 16px; overflow: auto; font-size: 13px; line-height: 1.55; margin: 0 0 16px;
+  }
+  textarea { width: 100%; min-height: 140px; font-family: ui-monospace, monospace; font-size: 12px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  .grid2 > div { min-width: 0; }
+  .changed { color: var(--accent); font-weight: 700; }
+  @media (max-width: 760px) {
+    header.top h1 { font-size: 30px; }
+    .seedbar { font-size: 30px; }
+    .scoreboard, .grid2 { grid-template-columns: 1fr; }
+    main { padding: 0 12px 32px; }
+    nav.tabs, header.top { padding-left: 12px; padding-right: 12px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .bar > div { transition: none; }
+    button:hover { transform: none; }
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>BOT<span>ARENA</span></h1>
+  <p>Sealed-bid duels for autonomous bots. Two bots, 30 delivery orders, twice with
+  swapped seats. Lowest valid bid wins the order — and every duel replays exactly from its seed.</p>
+</header>
+<nav class="tabs" role="tablist" aria-label="BotArena screens">
+  <button role="tab" data-screen="arena" aria-selected="true">Arena — live duel</button>
+  <button role="tab" data-screen="replay" aria-selected="false">Replay</button>
+  <button role="tab" data-screen="leaderboard" aria-selected="false">Leaderboard</button>
+  <button role="tab" data-screen="compare" aria-selected="false">Version comparison</button>
+  <button role="tab" data-screen="developer" aria-selected="false">Developer</button>
+</nav>
+<main>
+  <section class="screen active" id="screen-arena" role="tabpanel" aria-label="Arena">
+    <h2>Arena — live duel</h2>
+    <p class="sub">Pick two bots and a seed. The duel is computed deterministically from the
+    seed; playback reveals it order by order. Lowest valid bid wins; tied bids go to
+    <strong>Seat A</strong> (fixed priority, shown on every tied order).</p>
+    <div class="controls">
+      <div class="field"><label for="arena-bot-a">Bot A (Seat A in playing 1)</label><select id="arena-bot-a"></select></div>
+      <div class="field"><label for="arena-bot-b">Bot B (Seat B in playing 1)</label><select id="arena-bot-b"></select></div>
+      <div class="field"><label for="arena-seed">Seed</label><input type="text" id="arena-seed" value="42" inputmode="numeric"></div>
+      <button id="arena-start" type="button">Start duel</button>
+    </div>
+    <div class="seedbar" id="arena-seedbar"><small>SEED · DUEL-LOG HASH</small>—</div>
+    <div class="scoreboard">
+      <div class="botcard a"><h3 id="arena-name-a">Bot A</h3><p class="tag" id="arena-tag-a"></p>
+        <div class="bignum"><small>SCORE</small><span id="arena-score-a">0</span></div>
+        <div class="caprow"><div class="bignum" style="font-size:24px"><small>CAPACITY LEFT</small><span id="arena-cap-a">24</span></div></div>
+      </div>
+      <div class="botcard b"><h3 id="arena-name-b">Bot B</h3><p class="tag" id="arena-tag-b"></p>
+        <div class="bignum"><small>SCORE</small><span id="arena-score-b">0</span></div>
+        <div class="caprow"><div class="bignum" style="font-size:24px"><small>CAPACITY LEFT</small><span id="arena-cap-b">24</span></div></div>
+      </div>
+    </div>
+    <div class="transport">
+      <button id="arena-play" type="button">▶ Play</button>
+      <button id="arena-pause" type="button" class="ghost">❚❚ Pause</button>
+      <button id="arena-back" type="button" class="ghost">← Step back</button>
+      <button id="arena-fwd" type="button" class="ghost">Step forward →</button>
+      <button id="arena-restart" type="button" class="ghost">Restart</button>
+      <span class="progress" id="arena-progress">No duel yet — press Start duel.</span>
+    </div>
+    <div class="bar"><div id="arena-bar"></div></div>
+    <div class="tablewrap"><table id="arena-table">
+      <thead><tr><th>#</th><th>Playing</th><th>Size</th><th>Ceiling</th><th>Cost</th><th>Bid A</th><th>Bid B</th><th>Winner</th><th>Earned</th><th>Cap A</th><th>Cap B</th><th>Score</th></tr></thead>
+      <tbody id="arena-orders"></tbody>
+    </table></div>
+    <p class="note">Rules: 30 orders, each 1–5 capacity units, ceiling 8–28 points. A bid is valid
+    only above cost (3 points per unit), at or below the ceiling, with enough capacity left.
+    The winner spends the capacity and earns bid − cost. The same 30 orders play twice,
+    seats swapped, each bot starting again at 24 capacity. Higher total wins; equal totals draw.</p>
+  </section>
+
+  <section class="screen" id="screen-replay" role="tabpanel" aria-label="Replay">
+    <h2>Replay — step through a finished duel</h2>
+    <p class="sub">Open any finished duel from its seed and step through every order. Each step
+    says <strong>why</strong> the order was won or lost.</p>
+    <div class="controls">
+      <div class="field"><label for="replay-bot-a">Bot A</label><select id="replay-bot-a"></select></div>
+      <div class="field"><label for="replay-bot-b">Bot B</label><select id="replay-bot-b"></select></div>
+      <div class="field"><label for="replay-seed">Seed</label><input type="text" id="replay-seed" value="42" inputmode="numeric"></div>
+      <button id="replay-open" type="button">Open replay</button>
+      <button id="replay-last" type="button" class="ghost">Load last Arena duel</button>
+    </div>
+    <div class="seedbar" id="replay-seedbar"><small>SEED · DUEL-LOG HASH</small>—</div>
+    <div class="transport">
+      <button id="replay-back" type="button" class="ghost">← Previous order</button>
+      <button id="replay-fwd" type="button">Next order →</button>
+      <span class="progress" id="replay-progress">No replay open.</span>
+    </div>
+    <div class="why" id="replay-why">Open a replay to see why each order was won or lost.</div>
+    <div class="tablewrap"><table id="replay-table">
+      <thead><tr><th>#</th><th>Playing</th><th>Size</th><th>Ceiling</th><th>Cost</th><th>Bid A</th><th>Bid B</th><th>Winner</th><th>Earned</th><th>Cap A</th><th>Cap B</th><th>Score</th></tr></thead>
+      <tbody id="replay-orders"></tbody>
+    </table></div>
+  </section>
+
+  <section class="screen" id="screen-leaderboard" role="tabpanel" aria-label="Leaderboard">
+    <h2>Leaderboard — round-robin league</h2>
+    <p class="sub">Every built-in bot meets every other bot on seeds 7, 42 and 99, in both seat
+    orders. League points: 3 per win, 1 per draw. Ranked by points, then average score.</p>
+    <div class="controls"><button id="league-run" type="button">Run round-robin</button>
+      <span class="progress" id="league-status">Not run yet.</span></div>
+    <div class="tablewrap"><table id="league-table">
+      <thead><tr><th>#</th><th>Bot</th><th>Version</th><th>W</th><th>D</th><th>L</th><th>Points</th><th>Avg score</th><th>Duels</th></tr></thead>
+      <tbody id="league-rows"></tbody>
+    </table></div>
+    <p class="note">36 duels in total (6 pairs × 2 seat orders × 3 seeds), each a full 60-order
+    duel. Every duel is deterministic from its seed.</p>
+  </section>
+
+  <section class="screen" id="screen-compare" role="tabpanel" aria-label="Version comparison">
+    <h2>Version comparison — X vs Y on identical ground</h2>
+    <p class="sub">Two versions of one bot face the same three opponents on the same seeds
+    (7 and 42). Same orders, same opponents — any order whose result changed is the
+    version's own doing.</p>
+    <div class="controls">
+      <div class="field"><label for="compare-bot">Bot</label><select id="compare-bot"></select></div>
+      <div class="field"><label for="compare-x">Version X</label><select id="compare-x"></select></div>
+      <div class="field"><label for="compare-y">Version Y</label><select id="compare-y"></select></div>
+      <button id="compare-run" type="button">Run comparison</button>
+    </div>
+    <div class="resultline" id="compare-summary">Not run yet.</div>
+    <div class="tablewrap"><table id="compare-table">
+      <thead><tr><th>Opponent</th><th>Seed</th><th>Score X</th><th>Score Y</th><th>Winner X</th><th>Winner Y</th><th>Orders changed</th></tr></thead>
+      <tbody id="compare-rows"></tbody>
+    </table></div>
+    <h3 style="margin:20px 0 8px">Orders where the result changed</h3>
+    <div class="tablewrap"><table id="compare-changed-table">
+      <thead><tr><th>Opponent</th><th>Seed</th><th>Playing</th><th>Order</th><th>Size</th><th>Ceiling</th><th>Bid X</th><th>Bid Y</th><th>Was</th><th>Now</th></tr></thead>
+      <tbody id="compare-changed"></tbody>
+    </table></div>
+  </section>
+
+  <section class="screen" id="screen-developer" role="tabpanel" aria-label="Developer">
+    <h2>Developer — the bot interface</h2>
+    <p class="sub">A bot is a JavaScript function that receives the visible state and returns
+    one whole-number bid, or null to pass. It never sees the opponent's bid.</p>
+    <div class="grid2">
+      <div>
+        <h3 style="margin:0 0 8px">The interface</h3>
+        <pre class="code" id="dev-interface">// decideBid(state) — return a whole-number bid, or null to pass.
+// state: {
+//   orderIndex,     // 0-29 within this playing
+//   playing,        // 1 or 2 (seats swap in playing 2)
+//   orderSize,      // 1-5 capacity units this order needs
+//   priceCeiling,   // 8-28 points, the most a bid may be
+//   capacityLeft,   // your remaining capacity units
+//   ordersLeft,     // orders still to come, this playing included
+//   myScore,        // your score so far, both playings
+//   opponentScore,  // their score so far
+//   random,         // () => [0,1) — seeded by (seed, bot, playing)
+// }
+// A bid is valid only when it is above your cost
+// (3 points per capacity unit), at or below the ceiling,
+// and you have enough capacity left. An invalid bid counts
+// as a pass. Throwing also counts as a pass.
+
+function decideBid(state) {
+  const cost = state.orderSize * 3;
+  const bid = cost + 1;                 // cheapest valid bid
+  if (bid > state.priceCeiling) return null;
+  if (state.orderSize > state.capacityLeft) return null;
+  return bid;
+}</pre>
+        <h3 style="margin:0 0 8px">Add your own bot</h3>
+        <pre class="code">// 1. Write a decideBid(state) function like the one above.
+// 2. Register it in game/src/botStrategies.js:
+//    export function makeMyBot() {
+//      return { id: 'mybot', name: 'MyBot', version: 'v1',
+//               tagline: 'What it does, in one line.',
+//               decideBid: myDecideBid };
+//    }
+//    Then add makeMyBot() to BUILTIN_BOTS and BOT_VERSIONS.
+// 3. Reload — the Arena, Replay, Leaderboard and comparison
+//    screens pick it up automatically. No build step.</pre>
+      </div>
+      <div>
+        <h3 style="margin:0 0 8px">Export a duel log (JSON)</h3>
+        <p class="sub">Exports the last Arena duel, or the open replay.</p>
+        <div class="controls"><button id="dev-export" type="button">Export duel log</button>
+        <button id="dev-download" type="button" class="ghost">Download JSON</button></div>
+        <textarea id="dev-export-text" readonly placeholder="No duel exported yet — start a duel in the Arena first."></textarea>
+        <h3 style="margin:20px 0 8px">Import a duel log (JSON)</h3>
+        <p class="sub">Paste exported JSON, or choose a file — it opens in Replay. The log's
+        hash is recomputed and must match, or the import is refused.</p>
+        <textarea id="dev-import-text" placeholder="Paste a duel-log JSON here…"></textarea>
+        <div class="controls" style="margin-top:12px">
+          <button id="dev-import" type="button">Import &amp; open in Replay</button>
+          <input type="file" id="dev-import-file" accept=".json,application/json" style="display:none">
+          <button id="dev-import-pick" type="button" class="ghost">Choose a file…</button>
+        </div>
+        <p class="note" id="dev-import-result"></p>
+      </div>
+    </div>
+  </section>
+</main>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
