@@ -115,6 +115,8 @@
     .scoreboard, .grid2 { grid-template-columns: 1fr; }
     main { padding: 0 12px 32px; }
     nav.tabs, header.top { padding-left: 12px; padding-right: 12px; }
+    .field { flex: 1 1 100%; min-width: 0; }
+    select, input[type="text"] { width: 100%; max-width: 100%; }
   }
   @media (prefers-reduced-motion: reduce) {
     .bar > div { transition: none; }
@@ -227,14 +229,15 @@
       <button id="compare-run" type="button">Run comparison</button>
     </div>
     <div class="resultline" id="compare-summary">Not run yet.</div>
-    <div class="tablewrap"><table id="compare-table">
-      <thead><tr><th>Opponent</th><th>Seed</th><th>Score X</th><th>Score Y</th><th>Winner X</th><th>Winner Y</th><th>Orders changed</th></tr></thead>
-      <tbody id="compare-rows"></tbody>
-    </table></div>
-    <h3 style="margin:20px 0 8px">Orders where the result changed</h3>
+    <h3 style="margin:0 0 8px">Orders where the result changed</h3>
     <div class="tablewrap"><table id="compare-changed-table">
       <thead><tr><th>Opponent</th><th>Seed</th><th>Playing</th><th>Order</th><th>Size</th><th>Ceiling</th><th>Bid X</th><th>Bid Y</th><th>Was</th><th>Now</th></tr></thead>
       <tbody id="compare-changed"></tbody>
+    </table></div>
+    <h3 style="margin:20px 0 8px">Per-duel totals</h3>
+    <div class="tablewrap"><table id="compare-table">
+      <thead><tr><th>Opponent</th><th>Seed</th><th>Score X</th><th>Score Y</th><th>Winner X</th><th>Winner Y</th><th>Orders changed</th></tr></thead>
+      <tbody id="compare-rows"></tbody>
     </table></div>
   </section>
 
